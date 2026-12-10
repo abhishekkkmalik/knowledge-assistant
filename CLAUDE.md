@@ -1,0 +1,130 @@
+# Knowledge Assistant
+
+A secure, fully local chatbot that answers questions over a company's data. The first slice is an **Excel POC**. Documents (contracts, PDFs), HR/employee data and SharePoint/OneDrive sources come later on the same design.
+
+- **Current work:** [docs/excel-poc-plan.md](docs/excel-poc-plan.md). It has the build order (section 8), data model, tools and demo questions.
+- **Long-term architecture and decisions:** [docs/full-platform-plan.md](docs/full-platform-plan.md).
+- `../Deprecated/` (in `SOW/`, outside this repo) holds the manager's original Gradio + MySQL prototype. It's for reference only and must not be extended.
+- **Layout:** `SOW/knowledge-assistant/` is this project and its git repo. `SOW/mcp/` comes later, as a separate project.
+
+## Key decisions (with reasons)
+- **No data leaves the machine.** The LLM runs in local Ollama, and nothing calls an external API.
+  - **One exception, chosen by the user:** voice input uses the browser's Web Speech API, which sends the spoken *audio* to Microsoft (Edge) or Google (Chrome). It shows a notice on first use, is hidden when unsupported, and can be switched off with `VITE_ENABLE_VOICE=false` (`frontend/.env`, then rebuild). Typed text, files and answers stay local.
+- **Answers run on the server, not in the request.** `app/agent/runs.py` runs each turn in a background thread and records its events. The SSE stream only follows the run, so a reload or closed tab doesn't lose the answer (`GET /conversations/{id}/stream` follows it again). Stop (`POST /conversations/{id}/stop`) aborts the model call through a raising callback and saves the partial text as the answer.
+- **Excel data is stored as normalised sheets and rows (JSONB) in Postgres, not as embeddings.** Answers come from querying the rows, and the LLM doesn't do arithmetic itself.
+- **A dataset is the "identifier".** It groups many files (dated snapshots or increments). The agent picks which snapshots to query per question.
+- **Two upload areas:**
+  - **Drive:** permanent, queryable any time.
+  - **In-chat files:** belong only to that conversation and never appear in the Drive. They're still stored with the chat, so a reopened chat keeps them.
+- **The full chat state is persisted** with the LangGraph `PostgresSaver`, so chats can be reopened and continued.
+- **Extensible by design:**
+  - `sources` table: manual upload today, SharePoint later.
+  - Parser registry by file type.
+  - Tools are the only path from the LLM to data.
+- **POC shortcuts, to revisit before production:**
+  - no auth (local only, `127.0.0.1`)
+  - LLM-written read-only SQL in an isolated in-memory DuckDB sandbox (the full plan wants typed tools)
+  - no file encryption
+- **Windows native, no Docker,** for the POC.
+
+## Environment
+- Windows 11, Python 3.12 (`backend/.venv`), Node 26 + npm.
+- **PostgreSQL 19 on port 5433** (not 5432). App database `knowledge_assistant`, app role `ka_app`. The `asset_inventory*` databases on the same server belong to another project and must never be touched.
+- Ollama at `127.0.0.1:11434`. Models: `gpt-oss:20b` (default) and `gemma4:26b` (in the picker). `llama3.1:8b` was removed on 2026-12-10.
+- GPU: RTX PRO 2000, 8 GB VRAM. RAM: 31 GB.
+- Settings live in `backend/.env` (git-ignored). `backend/.env.example` documents them.
+
+## Conventions
+- Backend: FastAPI (`fastapi[standard]`), SQLAlchemy 2 + psycopg 3, pydantic-settings.
+- Running (from the project root):
+  - `.\run.ps1`: one server on `127.0.0.1:8000`. It builds `frontend/dist` if it's stale, and FastAPI serves both the UI and the API.
+  - `.\dev.ps1`: backend on 8000 plus Vite on 5173 with hot reload. Add `-Reload` for backend auto-reload. Ctrl+C stops both.
+  - The API answers at both `/x` and `/api/x`. An unknown `/api/...` path returns a JSON 404, and every other path returns `index.html` (SPA routes). Controlled by `SERVE_FRONTEND` / `FRONTEND_DIST`.
+  - Keep the `.ps1` files ASCII-only, because Windows PowerShell 5.1 misreads UTF-8 without a BOM.
+- Frontend: React + TypeScript + Vite, MUI, Redux Toolkit + RTK Query.
+- Work step by step: the user confirms each step before the next begins.
+
+## Progress
+- [x] Step 1: Ollama installed. `llama3.1:8b` gives ≈54 tokens/s. `gpt-oss:20b` gives ≈27 tokens/s, with ~70 s for the first call because it loads into memory then. Both return structured tool calls.
+- [x] Step 2: project skeleton, `backend/.venv` created and packages installed. Moved on 2026-12-10 into `SOW/knowledge-assistant` (see Layout); venv recreated there.
+- [x] Step 3: `scripts/init_db.py` run. It created role `ka_app` and database `knowledge_assistant` (owned by `ka_app`), the 7 app tables, the 4 LangGraph checkpoint tables, and 2 `sources` rows. `asset_inventory*` databases unchanged.
+- [x] Step 4: `evals/generate_samples.py`. Writes 3 Exec Sales snapshots (7–9 Dec) and 2 Daily Orders increments (8–9 Dec) to `samples/`, plus `samples/answer_key.json` with the expected answers to demo questions 1–8. The seed is fixed, so values are the same on every run.
+- [x] Step 5: `app/db.py`, `app/ingestion/parsers/{base,excel}.py` (parser registry; header detection, merged cells, type and format inference), `app/ingestion/pipeline.py` (`ingest_file(file_id)` gives ready/partial/failed). 27 tests pass (`pytest tests`), and the DB test cleans up after itself.
+- [x] Step 6: `app/main.py`, `app/storage.py` (random file names under `data/files`), `app/utils.py` (date from filename), `app/api/{health,datasets,files}.py`. Routes: `/health`; `/datasets` (list, create, get, delete); `/datasets/{id}/files` (list, upload; duplicate check, snapshot date from filename or override, ingestion runs in the background); `/files/{id}` (get, `/preview`, delete). 41 tests pass, and the tests clean up after themselves.
+- [x] Sample data loaded through the API with `evals/load_samples.py`: datasets "Exec Sales Report" (3 snapshots) and "Daily Orders" (2 increments).
+- [x] Step 7: `app/agent/sandbox.py`. `dataset_sandbox(dataset_id, snapshot_dates?)` and `chat_sandbox(conversation_id)` build an in-memory DuckDB with one table per sheet, all snapshots stacked, plus `_snapshot_date` and `_file`. It is locked down (no external access, config locked), allows a single SELECT only, has a 10 s interrupt and a 200-row cap. `schema_text()` gives the LLM-facing description. 70 tests pass.
+- [x] Step 8: `app/agent/{tools,prompts,graph}.py` and `app/api/conversations.py`.
+  - Tools: `list_datasets`, `list_snapshots`, `describe_dataset`, `query_data`. On an SQL error the tool returns the real schema.
+  - Custom LangGraph loop with a tool-round cap. Chat state is saved by `PostgresSaver`.
+  - `POST /conversations/{id}/messages` accepts an optional `model`. 79 tests pass.
+  - `evals/eval_agent.py` writes `docs/eval-results.md`. Result: gpt-oss:20b got 8/8 (after fixing look-alike hyphens in the checker), avg 25 s. llama3.1:8b got 4/8, avg 20 s, with wrong totals and a wrong comparison join.
+  - Server runs with `fastapi run` (no reload). Restart it after code changes: the dev reloader stalled on Windows.
+- [x] Step 9: chat attachments. Default model is now `gpt-oss:20b`.
+  - `GET/POST /conversations/{id}/attachments` and `DELETE /conversations/{id}/attachments/{file_id}`. Any file type is accepted, and ingestion runs synchronously.
+  - Parsers: CSV/TSV (as a sheet), PDF (text only, no OCR), DOCX (headings and tables), plain text. Parsers receive the original file name.
+  - Agent tools: `list_chat_files`, `read_chat_file` (12,000-char chunks), `query_chat_data` (DuckDB over that chat's sheets only).
+  - 89 tests pass. `evals/eval_agent.py --attachments --skip-drive` writes `docs/eval-results-attachments.md`. Result: 5/5, including a question that mixes chat and Drive data and a follow-up after reopening the chat.
+- [x] Step 10: frontend in `frontend/` (React 19, MUI 9, RTK Query, Vite 8, TypeScript 7).
+  - Run with `npm run dev` from `frontend/`; it serves on `http://127.0.0.1:5173`. Vite proxies `/api/*` to `127.0.0.1:8000`, so no CORS is needed.
+  - Drive page: datasets, upload dialog (drag-drop, snapshot date override, allow duplicate), file table (status/warnings, polls while processing), parsed-sheet preview, delete.
+  - Chat page: saved chats sidebar, markdown answers, "How I got this" tool trace, attachments bar, model picker (new `GET /models`), pending/elapsed indicator.
+  - On Windows PowerShell 5.1, don't rewrite source files with `Get-Content`/`Set-Content`: they mangle UTF-8.
+- [x] Step 11: demo run and README.
+  - `evals/demo_run.py --phase a`, then restart the server, then `--phase b`. It asks the 10 demo questions in 3 ongoing chats through `/api`, and Q10 is asked after the restart. Result: **10/10**, written to `docs/demo-results.md`. The demo chats are kept in the app.
+  - Fix found by the demo: `query_data` now appends notes (`Sandbox.context_notes`) naming the snapshots of the referenced tables and any referenced column that exists in only some snapshots. Before this, Q8 gave the right number without naming its snapshot date.
+  - `README.md` covers setup, running, use, tests/eval, config and the POC shortcuts. 94 tests pass.
+- [x] **Fix round after user feedback** (plan kept in the local Claude Code plans folder; 8 issues: UI, mic, speed, model switch, parallel chats, generic assistant, sources instead of trace, attachments per message).
+  - [x] Fix step 1, backend speed and behaviour.
+    - Ollama `keep_alive` 24h, plus a model warm-up at server start and via `POST /models/warm`. `GET /models` returns `loaded`.
+    - `OLLAMA_REASONING=medium`: low was ~25% faster but scored 12/13.
+    - History compaction: earlier turns are sent as question + final answer only.
+    - General-purpose prompt. `list_datasets` is no longer offered as a tool.
+    - Per-turn Ollama timing `stats` in the API.
+    - `evals/bench_latency.py` writes `docs/latency.md`. Eval 13/13.
+    - Ollama user env vars set: `OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_NUM_PARALLEL=2`, `OLLAMA_KEEP_ALIVE=24h`.
+    - Both models still can't stay loaded together: they don't fit in 8 GB of VRAM, so a model switch reloads (15–25 s). The user chose to keep the picker and show "Loading…" (the UI warms the model on pick).
+  - [x] Fix step 2, backend streaming, sources and per-message attachments.
+    - Streaming: `POST /conversations/{id}/messages/stream` sends SSE `status`/`token`/`reset`/`done`/`error`, via `stream_turn`. Status text names the dataset or file, never SQL.
+    - Sources: `sources` (dataset and file names) on answers; `trace` is kept only for evals.
+    - One answer at a time per chat (409); different chats run in parallel.
+    - Attachments: `files.message_index` (NULL = waiting in the composer, invisible to the assistant). Messages take `attachment_ids`; omitted = all waiting files.
+    - The file content goes into that message only (`attachment_context`, `with_attachments`); later turns re-read it with tools.
+    - History returns `attachments` per user message; `staged` and `answering` on GET conversation. A sent file can't be deleted on its own.
+    - 110 tests pass; eval 13/13.
+  - [x] Fix step 3, frontend redesign.
+    - Layout: ChatGPT/Claude-style, with a collapsible sidebar (chats grouped by date, an answering dot, delete in a menu). Light/dark toggle, Inter bundled locally. Settings saved in `localStorage` (`ka.colorMode`, `ka.model`, `ka.sidebarOpen`).
+    - Streaming: `features/chat/sendMessage.ts` reads the SSE stream with `fetch`. The state in `chatSlice` is keyed per chat, so several chats answer at once and Stop aborts the stream.
+    - Composer: file cards before sending (pick, drop or paste), a model pill that warms the model on pick and shows "Loading…", Send/Stop. Sent files show on their message.
+    - Answers: markdown, source chips (names only), copy, model · time.
+    - Drive: dataset card grid, and a detail page with a drop zone.
+    - Prompt: no separate "Source:" line and no table or column names; the snapshot date stays in the answer. Eval still 8/8.
+  - [x] Reload gap fixed: answers run in `app/agent/runs.py` (see key decisions). A reloaded page resumes the stream, and Stop keeps the partial answer. Delete is refused while a chat is answering. 115 tests pass. Verified live in headless Edge: reload mid-answer, then the full answer was saved; Stop, then the partial was saved and a follow-up worked.
+  - [x] Fix step 4, mic: `frontend/src/features/voice/` (`useSpeechRecognition`, `MicButton`, `speech.d.ts`).
+    - English (`en-US`), interim words shown live, inserted at the cursor. Stops on click, Esc, 6 s of silence or Send. Never sends by itself.
+    - Clear messages for denied, no-mic, no-speech and network errors.
+    - Verified in headless Edge with a scripted fake recogniser. A real microphone check is still to be done by the user in Edge.
+  - [x] Fix step 5, re-verify.
+    - Drive eval 8/8 (twice). Demo 10/10 (Q10 after a restart). 115 tests pass.
+    - Attachment eval: first run 4/5. A3 took the top region's budget as the total, a 1-in-3 failure. Prompt rule 3 now says a total needs its own SUM over all rows; after that 5/5 in three runs out of three.
+    - Latency (`docs/latency.md`): first status ~0.5 s; first text ~1.7 s for a greeting and ~6.4 s for a data question; a model switch is still 23–30 s (VRAM).
+    - Screenshots taken in light and dark.
+    - Open: Q10 (the LATAM follow-up) was answered from history with no tool call. The numbers were correct, but the arithmetic was the model's own.
+- [x] **Error messages and the long-file loop** (user report: "Recursion limit of 22" shown in the chat for a 160k-character PDF).
+  - Cause: after the tool cap, gpt-oss still wrote a tool call. `final_answer()` now drops it, so a turn always ends. The model also read the long file chunk by chunk; the prompt and the truncation note now say to summarise from the included part plus at most 2 reads, and `READ_CHUNK_CHARS` is 8,000.
+  - `app/errors.py`: the API never sends exception text. Answer errors, validation (422) and unhandled (500) errors are described in plain words, and details go to the server log. File errors (parsing, unsupported type, bad sheet) are reworded the same way.
+  - Frontend `messageFor()` / `errorText()` in `api/api.ts` turn every failed request into a plain sentence.
+  - 119 tests pass. Re-checked with the user's PDF: "whats in this file" was answered in 38 s with no tools, and a Lambda question in 31 s after 5 reads.
+  - Possible next step: a `search_chat_file` tool, so a question about a long file needs 1 call instead of reading in order.
+- [x] **Model comparison** (`docs/model-comparison.md`): gemma4:26b scored 8/8 and 5/5 with thinking on, but was 2–3x slower than gpt-oss. With thinking off it was the fastest, but it invented a fee in a follow-up about an earlier file, failing 3 runs out of 3. Decision: **gpt-oss:20b stays the default**. Gemma's vision may matter later for scanned documents. New setting `OLLAMA_THINK_OTHER` (on | off | empty). llama3.1:8b removed.
+- [x] **File preview, model settings, per-chat model** (user request).
+  - Files: `GET /files/{id}/content` (inline only for PDF, text and images, with `nosniff`; anything else and `?download=true` as an attachment, UTF-8 file names) and `GET /files/{id}/text`. `components/FilePanel.tsx` is a side panel (Drawer on narrow screens) opened from file cards on messages, composer cards and the Drive table: PDF in an iframe, sheets via `SheetView`, Word/text as text, images, Download. `SheetPreview` dialog removed.
+  - Models: `app/agent/models.py` builds the list from Ollama `/api/tags` + `/api/show` (cached by digest). A new model appears on its own. gpt-oss gets effort low/medium/high, other thinking models on/off, models without tools are unusable, cloud and embedding models are excluded. `GET /models` returns `models`.
+  - Per chat: `conversations.model` / `.reasoning` columns. `PATCH /conversations/{id}` saves a pick; messages take `reasoning`, and a message without one uses the chat's saved pick. The setting is stored on each user message, and answers return `model` and `reasoning`. `get_graph(model, reasoning)`. Frontend `features/models/choice.ts`, `components/chat/ModelPill.tsx`; new-chat defaults in localStorage (`ka.model`, `ka.reasoning`).
+  - 126 tests pass. Verified in headless Edge: PDF, Word and CSV panels, Esc, menu, High saved and kept after a reload, Drive panel.
+- [x] **Install guide for the manager's Windows VM** (2026-12-10). `README.md` was rewritten as a full install guide: requirements, install steps, day-to-day running, updates, troubleshooting, and the network/internet question. `check-machine.ps1` is a read-only hardware and software check (ASCII). `backend/requirements.lock.txt` pins the tested versions (`pip freeze`).
+  - **User decision:** the VM runs the app **locally only for now**. No reverse proxy (nginx/Caddy/IIS) and no login yet, both deferred. The README explains what internet access would need: login with per-user chats, HTTPS via a reverse proxy, VPN or domain, IT approval.
+  - Whether the VM has a GPU is not known yet. CPU-only speed is unmeasured; use `bench_latency.py` on the VM.
+- [x] **Own folder and repo** (2026-12-10): the project moved from `SOW/` into `SOW/knowledge-assistant/`, which is now the git repo (`git init`, no commits yet). The old empty `SOW/.git` was removed. `backend/.venv` was recreated from `requirements.lock.txt`. 126 tests pass and the server runs from the new path. Git ignores `docs/` and `data/` (they stay local).
+- [x] **Alembic migrations** (2026-12-10). The schema lives in `backend/migrations/versions` (`0001_initial_schema.py` is idempotent, so pre-Alembic databases are completed without a stamp step). `app/migrate.py` `upgrade_db()` runs at every server start (lifespan, before serving) under a `pg_advisory_xact_lock`, then runs LangGraph `PostgresSaver.setup()` (before this, that ran only in `init_db.py`). `app/schema.sql` was removed. `init_db.py` is once per machine: role + database, then `upgrade_db()`. `alembic.ini` is in `backend/`, and env.py takes the connection from the app (or from `.env` on the CLI). Migrations are hand-written SQL (no ORM, no autogenerate); add one with `alembic revision -m "..." --rev-id 000N`. `tests/test_migrations.py` covers fresh, repeat, pre-Alembic and two concurrent starts in temporary schemas. 132 tests pass. This laptop's DB is at 0001, data unchanged.
+- [x] **One-command setup and a separate test database** (2026-12-10, modelled on `~/demo/asset-inventory-server`'s `setup_db.ps1`). `setup.ps1` (ASCII) does five things: writes `.env` from the example, with the PostgreSQL port found from the listening `postgres` process and a random hex `DB_PASSWORD`, keeping an existing `.env`; creates or re-creates `.venv` (a copied venv is detected via `pyvenv.cfg`) and installs `requirements.lock.txt`; runs `init_db.py` (asks for the `postgres` password via getpass, never stored; `PG_ADMIN_PASSWORD` was removed from `.env.example`); then `npm ci` and a build. `init_db.py` also creates `<DB_NAME>_test`. `tests/conftest.py` sets `DB_NAME=..._test`, a temporary `DATA_DIR` and `OLLAMA_WARMUP=false` before the app loads, and migrates the test database once per session. The real database was unchanged by a full run (2 datasets, 8 files, 6 chats). 132 tests pass. Unrelated: one orphan file (no DB row) from a 9 Dec test run is in `data/files`.
+- [ ] Next: get the manager's real Excel file and questions. Later: an MCP server in its own folder `SOW/mcp/` (shared Drive; to be discussed).

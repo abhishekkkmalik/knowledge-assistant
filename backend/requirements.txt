@@ -1,0 +1,24 @@
+# Web API (includes uvicorn, python-multipart, httpx and the `fastapi` CLI)
+fastapi[standard]
+pydantic-settings
+
+# Database
+sqlalchemy
+alembic
+psycopg[binary,pool]
+
+# Agent
+langgraph
+langgraph-checkpoint-postgres
+langchain-ollama
+
+# File parsing and querying
+pandas
+openpyxl
+duckdb
+pypdf
+python-docx
+python-dateutil
+
+# Tests
+pytest

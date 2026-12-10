@@ -1,0 +1,248 @@
+{
+  "q1_total_revenue_latest": 1594300.0,
+  "q2_lowest_attainment_region_latest": {
+    "region": "EMEA",
+    "attainment": 0.2034
+  },
+  "q3_emea_revenue_change_7_to_9": {
+    "dec_7": 329400.0,
+    "dec_9": 366100.0,
+    "change": 36700.0,
+    "change_pct": 0.1114
+  },
+  "q4_revenue_by_region_per_snapshot": {
+    "2026-12-07": {
+      "NA": 616200.0,
+      "EMEA": 329400.0,
+      "APAC": 319500.0,
+      "LATAM": 144700.0
+    },
+    "2026-12-08": {
+      "NA": 667600.0,
+      "EMEA": 351000.0,
+      "APAC": 329700.0,
+      "LATAM": 151100.0
+    },
+    "2026-12-09": {
+      "NA": 710100.0,
+      "EMEA": 366100.0,
+      "APAC": 355600.0,
+      "LATAM": 162500.0
+    }
+  },
+  "q5_deals_moved_stage_8_to_9": [
+    {
+      "deal_id": "D-1001",
+      "from": "Proposal",
+      "to": "Negotiation"
+    },
+    {
+      "deal_id": "D-1002",
+      "from": "Negotiation",
+      "to": "Closed Lost"
+    },
+    {
+      "deal_id": "D-1009",
+      "from": "Qualification",
+      "to": "Proposal"
+    },
+    {
+      "deal_id": "D-1023",
+      "from": "Proposal",
+      "to": "Negotiation"
+    },
+    {
+      "deal_id": "D-1027",
+      "from": "Prospecting",
+      "to": "Qualification"
+    },
+    {
+      "deal_id": "D-1033",
+      "from": "Negotiation",
+      "to": "Closed Won"
+    },
+    {
+      "deal_id": "D-1034",
+      "from": "Negotiation",
+      "to": "Closed Won"
+    },
+    {
+      "deal_id": "D-1035",
+      "from": "Proposal",
+      "to": "Negotiation"
+    },
+    {
+      "deal_id": "D-1038",
+      "from": "Qualification",
+      "to": "Proposal"
+    }
+  ],
+  "q6_daily_orders_all_days": {
+    "orders": 62,
+    "revenue": 1292095.0
+  },
+  "q7_top_product_by_units_dec_9": {
+    "product": "Signal Analyzer S9",
+    "units": 78
+  },
+  "q8_apac_forecast": {
+    "only_in_snapshot": "2026-12-09",
+    "value": 1225000.0
+  },
+  "q9_attachments": {
+    "files": [
+      "acme_msa_summary.pdf",
+      "board_update_q4.docx",
+      "regional_budget_2027.csv"
+    ],
+    "pdf_payment_terms": "net 45",
+    "pdf_termination_notice_days": 90,
+    "pdf_annual_fee": 480000,
+    "docx_headcount": 1240,
+    "docx_supply_risk_weeks": 6,
+    "csv_largest_budget_region": "NA",
+    "csv_total_budget": 26500000,
+    "csv_total_headcount": 334
+  },
+  "snapshots": {
+    "2026-12-07": {
+      "file": "exec_sales_report_2026-12-07.xlsx",
+      "total_revenue": 1409800.0,
+      "deals_won": 57,
+      "open_pipeline_value": 4440000,
+      "win_rate": 0.4375,
+      "regional": {
+        "NA": {
+          "revenue": 616200.0,
+          "target": 2400000,
+          "attainment": 0.2567,
+          "deals_won": 17,
+          "forecast": null
+        },
+        "EMEA": {
+          "revenue": 329400.0,
+          "target": 1800000,
+          "attainment": 0.183,
+          "deals_won": 7,
+          "forecast": null
+        },
+        "APAC": {
+          "revenue": 319500.0,
+          "target": 1500000,
+          "attainment": 0.213,
+          "deals_won": 16,
+          "forecast": null
+        },
+        "LATAM": {
+          "revenue": 144700.0,
+          "target": 700000,
+          "attainment": 0.2067,
+          "deals_won": 17,
+          "forecast": null
+        }
+      }
+    },
+    "2026-12-08": {
+      "file": "exec_sales_report_2026-12-08.xlsx",
+      "total_revenue": 1499400.0,
+      "deals_won": 58,
+      "open_pipeline_value": 4185000,
+      "win_rate": 0.4118,
+      "regional": {
+        "NA": {
+          "revenue": 667600.0,
+          "target": 2400000,
+          "attainment": 0.2782,
+          "deals_won": 17,
+          "forecast": null
+        },
+        "EMEA": {
+          "revenue": 351000.0,
+          "target": 1800000,
+          "attainment": 0.195,
+          "deals_won": 7,
+          "forecast": null
+        },
+        "APAC": {
+          "revenue": 329700.0,
+          "target": 1500000,
+          "attainment": 0.2198,
+          "deals_won": 17,
+          "forecast": null
+        },
+        "LATAM": {
+          "revenue": 151100.0,
+          "target": 700000,
+          "attainment": 0.2159,
+          "deals_won": 17,
+          "forecast": null
+        }
+      }
+    },
+    "2026-12-09": {
+      "file": "exec_sales_report_2026-12-09.xlsx",
+      "total_revenue": 1594300.0,
+      "deals_won": 64,
+      "open_pipeline_value": 3610000,
+      "win_rate": 0.45,
+      "regional": {
+        "NA": {
+          "revenue": 710100.0,
+          "target": 2400000,
+          "attainment": 0.2959,
+          "deals_won": 20,
+          "forecast": 2446000.0
+        },
+        "EMEA": {
+          "revenue": 366100.0,
+          "target": 1800000,
+          "attainment": 0.2034,
+          "deals_won": 9,
+          "forecast": 1261000.0
+        },
+        "APAC": {
+          "revenue": 355600.0,
+          "target": 1500000,
+          "attainment": 0.2371,
+          "deals_won": 17,
+          "forecast": 1225000.0
+        },
+        "LATAM": {
+          "revenue": 162500.0,
+          "target": 700000,
+          "attainment": 0.2321,
+          "deals_won": 18,
+          "forecast": 560000.0
+        }
+      }
+    }
+  },
+  "orders": [
+    {
+      "file": "orders_2026-12-08.xlsx",
+      "orders": 30,
+      "revenue": 456305.0,
+      "units_by_product": {
+        "Network Tester N5": 18,
+        "Oscilloscope X200": 32,
+        "Probe Kit K2": 29,
+        "Signal Analyzer S9": 30,
+        "Power Supply P30": 46
+      },
+      "top_product_by_units": "Power Supply P30"
+    },
+    {
+      "file": "orders_2026-12-09.xlsx",
+      "orders": 32,
+      "revenue": 835790.0,
+      "units_by_product": {
+        "Network Tester N5": 39,
+        "Power Supply P30": 47,
+        "Probe Kit K2": 36,
+        "Signal Analyzer S9": 78,
+        "Oscilloscope X200": 18
+      },
+      "top_product_by_units": "Signal Analyzer S9"
+    }
+  ]
+}

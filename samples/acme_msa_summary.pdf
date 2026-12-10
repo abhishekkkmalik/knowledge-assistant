@@ -1,0 +1,41 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 678 >>
+stream
+BT /F1 11 Tf 56 760 Td 15 TL
+(MASTER SERVICES AGREEMENT - SUMMARY OF KEY TERMS) '
+(Parties: Acme Corp \(Customer\) and Keytech Solutions \(Supplier\)) '
+(Effective date: 1 January 2027. Initial term: 24 months, renewing yearly unless terminated.) '
+(Annual service fee: $480,000, invoiced quarterly in advance.) '
+(Payment terms: net 45 days from invoice date. Late payments accrue 1.5% interest per month.) '
+(Service level: 99.5% monthly availability. Credits of 5% of the monthly fee per 0.5% shortfall.) '
+(Termination: either party may terminate for convenience with 90 days written notice.) '
+(Liability cap: 12 months of fees paid. Governing law: State of Delaware.) '
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000970 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1040
+%%EOF
